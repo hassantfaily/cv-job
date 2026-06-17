@@ -33,9 +33,28 @@ export const applicationsApi = {
   list: (params?: { status?: string; skip?: number; limit?: number }) =>
     api.get("/applications", { params }),
   get: (id: string) => api.get(`/applications/${id}`),
+  send: (id: string) => api.post(`/applications/${id}/send`),
   stats: () => api.get("/applications/stats/summary"),
   downloadCv: (id: string) => `/api/applications/${id}/cv`,
   downloadCl: (id: string) => `/api/applications/${id}/cover-letter`,
+};
+
+export interface AutopilotConfig {
+  query: string;
+  location?: string;
+  sources?: string[];
+  min_score?: number;
+  max_applications?: number;
+  auto_send?: boolean;
+  method?: string;
+  profile_id?: string;
+}
+
+export const autopilotApi = {
+  engage: (cfg: AutopilotConfig) => api.post("/autopilot/engage", cfg),
+  runs: () => api.get("/autopilot/runs"),
+  get: (id: string) => api.get(`/autopilot/runs/${id}`),
+  stop: (id: string) => api.post(`/autopilot/runs/${id}/stop`),
 };
 
 export const settingsApi = {

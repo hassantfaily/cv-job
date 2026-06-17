@@ -1,12 +1,15 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
+import asyncio
+import os
+import shutil
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from database import get_db
 from models import Profile
-from tasks.celery_app import parse_cv_task
-import shutil
-import os
-import uuid
+from tasks.runner import run_parse_cv
 
 router = APIRouter(prefix="/api/cv", tags=["cv"])
 
@@ -31,9 +34,10 @@ async def upload_cv(file: UploadFile = File(...), db: AsyncSession = Depends(get
     await db.commit()
     await db.refresh(profile)
 
-    task = parse_cv_task.delay(filepath, str(profile.id))
+    task_id = uuid.uuid4().hex
+    asyncio.create_task(run_parse_cv(filepath, str(profile.id)))
 
-    return {"profile_id": str(profile.id), "task_id": task.id, "status": "parsing"}
+    return {"profile_id": str(profile.id), "task_id": task_id, "status": "parsing"}
 
 
 @router.get("/profile/{profile_id}")
@@ -54,5 +58,7 @@ async def get_profile(profile_id: str, db: AsyncSession = Depends(get_db)):
 async def list_profiles(db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Profile).order_by(Profile.created_at.desc()))
     profiles = result.scalars().all()
-    return [{"id": str(p.id), "name": (p.structured or {}).get("name", "Unknown"),
-             "created_at": p.created_at} for p in profiles]
+    return [
+        {"id": str(p.id), "name": (p.structured or {}).get("name", "Unknown"), "created_at": p.created_at}
+        for p in profiles
+    ]

@@ -12,6 +12,8 @@ build/
 *.sqlite
 .DS_Store
 uploads/
+generated/
 generated_cvs/
+memory/
 playwright-report/
 test-results/

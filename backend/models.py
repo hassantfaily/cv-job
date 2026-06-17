@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Text, DateTime, Integer, ForeignKey
+from sqlalchemy import Column, String, Text, DateTime, Integer, Boolean, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.sql import func
 import uuid
@@ -32,6 +32,12 @@ class Job(Base):
     posted_at = Column(DateTime(timezone=True))
     deadline = Column(DateTime(timezone=True))
     status = Column(Text, default="found")
+    # AI match intelligence (scored against a profile)
+    match_score = Column(Integer)
+    match_verdict = Column(Text)
+    match_summary = Column(Text)
+    match_reasons = Column(JSONB)
+    missing_skills = Column(JSONB)
     raw_data = Column(JSONB)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -40,12 +46,14 @@ class Application(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_id = Column(UUID(as_uuid=True), ForeignKey("jobs.id"))
     profile_id = Column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    autopilot_run_id = Column(UUID(as_uuid=True), ForeignKey("autopilot_runs.id"))
     status = Column(Text, default="pending")
     method = Column(Text)
     custom_cv_path = Column(Text)
     cover_letter_path = Column(Text)
     custom_cv_text = Column(Text)
     cover_letter_text = Column(Text)
+    email_body = Column(Text)
     email_sent_at = Column(DateTime(timezone=True))
     portal_applied_at = Column(DateTime(timezone=True))
     email_to = Column(Text)
@@ -64,5 +72,27 @@ class SearchRun(Base):
     sources = Column(JSONB)
     jobs_found = Column(Integer, default=0)
     status = Column(Text, default="running")
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    finished_at = Column(DateTime(timezone=True))
+
+class AutopilotRun(Base):
+    __tablename__ = "autopilot_runs"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    profile_id = Column(UUID(as_uuid=True), ForeignKey("profiles.id"))
+    query = Column(Text)
+    location = Column(Text)
+    sources = Column(JSONB)
+    min_score = Column(Integer, default=65)
+    max_applications = Column(Integer, default=10)
+    auto_send = Column(Boolean, default=False)
+    method = Column(Text, default="email")
+    status = Column(Text, default="running")  # running | completed | stopped | error
+    stage = Column(Text)                      # human-readable current stage
+    jobs_scanned = Column(Integer, default=0)
+    jobs_matched = Column(Integer, default=0)
+    applications_sent = Column(Integer, default=0)
+    applications_prepared = Column(Integer, default=0)
+    log = Column(JSONB, default=list)         # live activity feed
+    error = Column(Text)
     started_at = Column(DateTime(timezone=True), server_default=func.now())
     finished_at = Column(DateTime(timezone=True))

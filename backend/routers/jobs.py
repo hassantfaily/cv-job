@@ -1,12 +1,15 @@
-from fastapi import APIRouter, Depends, Query
+import asyncio
+import uuid
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import desc, nullslast, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, desc
+
 from database import get_db
 from models import Job, SearchRun
-from tasks.celery_app import search_jobs_task
-from pydantic import BaseModel
-from typing import List, Optional
-import uuid
+from tasks.runner import run_search_jobs
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -24,8 +27,9 @@ async def start_search(req: SearchRequest, db: AsyncSession = Depends(get_db)):
     await db.commit()
     await db.refresh(run)
 
-    task = search_jobs_task.delay(req.query, req.location, req.sources, str(run.id))
-    return {"search_run_id": str(run.id), "task_id": task.id}
+    task_id = uuid.uuid4().hex
+    asyncio.create_task(run_search_jobs(req.query, req.location or "", req.sources, str(run.id)))
+    return {"search_run_id": str(run.id), "task_id": task_id}
 
 
 @router.get("/search/{run_id}")
@@ -45,7 +49,7 @@ async def list_jobs(
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
-    stmt = select(Job).order_by(desc(Job.created_at))
+    stmt = select(Job).order_by(nullslast(desc(Job.match_score)), desc(Job.created_at))
     if q:
         stmt = stmt.where(Job.title.ilike(f"%{q}%") | Job.company.ilike(f"%{q}%"))
     if source:
@@ -65,6 +69,11 @@ async def list_jobs(
             "job_type": j.job_type,
             "hr_email": j.hr_email,
             "status": j.status,
+            "match_score": j.match_score,
+            "match_verdict": j.match_verdict,
+            "match_summary": j.match_summary,
+            "match_reasons": j.match_reasons,
+            "missing_skills": j.missing_skills,
             "created_at": j.created_at,
         }
         for j in jobs

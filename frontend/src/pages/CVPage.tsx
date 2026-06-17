@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { cvApi } from "../api";
-import { Upload, CheckCircle, Loader, User, Briefcase, GraduationCap, Code } from "lucide-react";
+import {
+  Upload, Loader2, Briefcase, GraduationCap, Code, Sparkles, Rocket,
+} from "lucide-react";
+import { Link } from "react-router-dom";
 
 export default function CVPage() {
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -8,12 +11,13 @@ export default function CVPage() {
   const [uploading, setUploading] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [taskId, setTaskId] = useState<string | null>(null);
+  const [pollId, setPollId] = useState<string | null>(null);
 
   const loadProfiles = () =>
     cvApi.listProfiles().then((r) => {
       setProfiles(r.data);
       if (r.data.length > 0 && !selected) loadProfile(r.data[0].id);
+      return r.data;
     });
 
   const loadProfile = (id: string) =>
@@ -22,30 +26,28 @@ export default function CVPage() {
   useEffect(() => { loadProfiles(); }, []);
 
   useEffect(() => {
-    if (!taskId) return;
+    if (!pollId) return;
     const iv = setInterval(() => {
-      if (profiles.length > 0) {
-        cvApi.getProfile(profiles[0].id).then((r) => {
-          if (r.data.structured) {
-            setSelected(r.data);
-            setParsing(false);
-            setTaskId(null);
-            clearInterval(iv);
-          }
-        });
-      }
+      cvApi.getProfile(pollId).then((r) => {
+        if (r.data.structured) {
+          setSelected(r.data);
+          setParsing(false);
+          setPollId(null);
+          loadProfiles();
+          clearInterval(iv);
+        }
+      });
     }, 2000);
     return () => clearInterval(iv);
-  }, [taskId, profiles]);
+  }, [pollId]);
 
   const handleFile = async (file: File) => {
-    if (!file.name.endsWith(".pdf")) return alert("Only PDF files please");
+    if (!file.name.toLowerCase().endsWith(".pdf")) return alert("Only PDF files please");
     setUploading(true);
     try {
       const r = await cvApi.upload(file);
-      setTaskId(r.data.task_id);
       setParsing(true);
-      await loadProfiles();
+      setPollId(r.data.profile_id);
     } finally {
       setUploading(false);
     }
@@ -61,142 +63,141 @@ export default function CVPage() {
   const s = selected?.structured;
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">My CV</h1>
-        <p className="text-gray-400 text-sm mt-1">Upload your PDF CV — Claude will extract and structure everything</p>
+    <div className="p-8 max-w-6xl mx-auto space-y-6">
+      <div className="flex items-end justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">My CV</h1>
+          <p className="text-slate-400 mt-1">Upload once — AI extracts and structures everything.</p>
+        </div>
+        {s && (
+          <Link to="/autopilot" className="btn-primary flex items-center gap-2">
+            <Rocket size={15} /> Engage Autopilot
+          </Link>
+        )}
       </div>
 
       <div
-        className={`border-2 border-dashed rounded-xl p-10 text-center transition-colors cursor-pointer ${
-          dragOver ? "border-brand-500 bg-brand-500/5" : "border-gray-700 hover:border-gray-600"
+        className={`relative overflow-hidden rounded-2xl border-2 border-dashed p-10 text-center transition-all cursor-pointer ${
+          dragOver ? "border-brand-500 bg-brand-500/10" : "border-white/10 hover:border-white/20 bg-white/[0.02]"
         }`}
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         onDrop={onDrop}
-        onClick={() => document.getElementById("cv-input")?.click()}
-      >
-        <input
-          id="cv-input"
-          type="file"
-          accept=".pdf"
-          className="hidden"
-          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-        />
+        onClick={() => document.getElementById("cv-input")?.click()}>
+        <input id="cv-input" type="file" accept=".pdf" className="hidden"
+          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
         {uploading || parsing ? (
           <div className="flex flex-col items-center gap-3">
-            <Loader className="animate-spin text-brand-400" size={32} />
-            <p className="text-sm text-gray-400">
-              {uploading ? "Uploading…" : "Claude is parsing your CV…"}
-            </p>
+            <Loader2 className="animate-spin text-brand-400" size={30} />
+            <p className="text-sm text-slate-400">{uploading ? "Uploading…" : "AI is reading your CV…"}</p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3">
-            <Upload className="text-gray-500" size={32} />
-            <p className="text-sm text-gray-300">Drop your CV here or click to browse</p>
-            <p className="text-xs text-gray-500">PDF only · Claude extracts all data automatically</p>
+            <div className="grid place-items-center w-14 h-14 rounded-2xl bg-brand-gradient shadow-glow">
+              <Upload className="text-white" size={24} />
+            </div>
+            <p className="text-sm text-slate-200 font-medium">Drop your CV here or click to browse</p>
+            <p className="text-xs text-slate-500">PDF only · parsed automatically</p>
           </div>
         )}
       </div>
 
       {profiles.length > 0 && (
         <div className="flex gap-2 flex-wrap">
-          {profiles.map((p: any) => (
-            <button
-              key={p.id}
-              onClick={() => loadProfile(p.id)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                selected?.id === p.id ? "bg-brand-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"
-              }`}
-            >
-              {p.name}
-            </button>
+          {profiles.map((p) => (
+            <button key={p.id} onClick={() => loadProfile(p.id)}
+              className={`px-3 py-1.5 rounded-xl text-sm font-medium transition-all ${
+                selected?.id === p.id ? "bg-brand-gradient text-white shadow-glow" : "bg-white/[0.05] border border-white/10 text-slate-300 hover:text-white"
+              }`}>{p.name}</button>
           ))}
         </div>
       )}
 
       {s && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="card space-y-4 lg:col-span-1">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-brand-600 rounded-full flex items-center justify-center text-lg font-bold">
+              <div className="w-14 h-14 rounded-2xl bg-brand-gradient grid place-items-center text-xl font-bold shadow-glow">
                 {s.name?.charAt(0) || "?"}
               </div>
-              <div>
-                <p className="font-semibold">{s.name}</p>
-                <p className="text-xs text-gray-400">{s.email}</p>
-                <p className="text-xs text-gray-400">{s.phone}</p>
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{s.name}</p>
+                <p className="text-xs text-slate-500 truncate">{s.email}</p>
+                <p className="text-xs text-slate-500 truncate">{s.phone}</p>
               </div>
             </div>
             {s.summary && (
               <div>
-                <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Summary</p>
-                <p className="text-xs text-gray-300 leading-relaxed">{s.summary}</p>
+                <p className="label">Summary</p>
+                <p className="text-xs text-slate-300 leading-relaxed">{s.summary}</p>
               </div>
             )}
             {s.skills?.length > 0 && (
               <div>
-                <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-2">Skills</p>
-                <div className="flex flex-wrap gap-1">
-                  {s.skills.map((sk: string) => (
-                    <span key={sk} className="badge bg-brand-900 text-brand-300">{sk}</span>
-                  ))}
+                <p className="label">Skills</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {s.skills.map((sk: string) => <span key={sk} className="chip">{sk}</span>)}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-5">
             {s.experience?.length > 0 && (
               <div className="card">
                 <div className="flex items-center gap-2 mb-3">
-                  <Briefcase size={15} className="text-brand-400" />
+                  <Briefcase size={15} className="text-brand-300" />
                   <h3 className="font-semibold text-sm">Experience</h3>
                 </div>
                 <div className="space-y-3">
                   {s.experience.map((exp: any, i: number) => (
-                    <div key={i} className="border-l-2 border-brand-600 pl-3">
+                    <div key={i} className="border-l-2 border-brand-500/50 pl-3">
                       <p className="font-medium text-sm">{exp.title}</p>
-                      <p className="text-xs text-gray-400">{exp.company} · {exp.start_date} – {exp.end_date}</p>
+                      <p className="text-xs text-slate-500">{exp.company} · {exp.start_date} – {exp.end_date}</p>
                       {exp.achievements?.slice(0, 2).map((a: string, j: number) => (
-                        <p key={j} className="text-xs text-gray-300 mt-1">• {a}</p>
+                        <p key={j} className="text-xs text-slate-400 mt-1">• {a}</p>
                       ))}
                     </div>
                   ))}
                 </div>
               </div>
             )}
-
             {s.education?.length > 0 && (
               <div className="card">
                 <div className="flex items-center gap-2 mb-3">
-                  <GraduationCap size={15} className="text-green-400" />
+                  <GraduationCap size={15} className="text-emerald-300" />
                   <h3 className="font-semibold text-sm">Education</h3>
                 </div>
                 {s.education.map((edu: any, i: number) => (
-                  <div key={i} className="border-l-2 border-green-600 pl-3 mb-2">
+                  <div key={i} className="border-l-2 border-emerald-500/50 pl-3 mb-2">
                     <p className="font-medium text-sm">{edu.degree}</p>
-                    <p className="text-xs text-gray-400">{edu.institution} · {edu.end_date}</p>
+                    <p className="text-xs text-slate-500">{edu.institution} · {edu.end_date}</p>
                   </div>
                 ))}
               </div>
             )}
-
             {s.projects?.length > 0 && (
               <div className="card">
                 <div className="flex items-center gap-2 mb-3">
-                  <Code size={15} className="text-purple-400" />
+                  <Code size={15} className="text-fuchsia-300" />
                   <h3 className="font-semibold text-sm">Projects</h3>
                 </div>
                 {s.projects.map((p: any, i: number) => (
                   <div key={i} className="mb-2">
                     <p className="font-medium text-sm">{p.name}</p>
-                    <p className="text-xs text-gray-400">{p.description}</p>
+                    <p className="text-xs text-slate-500">{p.description}</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {!s && profiles.length === 0 && (
+        <div className="card flex items-center gap-3 text-sm text-slate-400">
+          <Sparkles size={16} className="text-brand-300" />
+          Once your CV is parsed, Autopilot can start matching and applying.
         </div>
       )}
     </div>

@@ -1,8 +1,7 @@
-version: "3.9"
-
 services:
   postgres:
     image: postgres:16-alpine
+    platform: linux/amd64
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -14,28 +13,17 @@ services:
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+      retries: 20
+      start_period: 60s
 
   api:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    platform: linux/amd64
     restart: unless-stopped
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
@@ -45,33 +33,17 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  worker:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    command: celery -A tasks.celery_app worker --loglevel=info --concurrency=4
-    volumes:
-      - ./backend:/app
-      - ./uploads:/app/uploads
-      - ./generated:/app/generated
-    env_file: .env
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
   browser:
     build:
       context: ./browser
       dockerfile: Dockerfile
+    platform: linux/amd64
     restart: unless-stopped
     command: uvicorn main:app --host 0.0.0.0 --port 8001 --reload
     volumes:
@@ -81,11 +53,11 @@ services:
     ports:
       - "8001:8001"
     env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     shm_size: "2gb"
     depends_on:
       postgres:
-        condition: service_healthy
-      redis:
         condition: service_healthy
 
   frontend:
@@ -93,6 +65,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: dev
+    platform: linux/amd64
     restart: unless-stopped
     volumes:
       - ./frontend:/app
@@ -105,4 +78,3 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:

@@ -6,7 +6,16 @@
       "Bash(git commit -m ' *)",
       "Bash(git remote *)",
       "Bash(git branch *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(tasklist /FI \"IMAGENAME eq Docker Desktop.exe\")",
+      "Bash(findstr Docker)",
+      "WebSearch",
+      "WebFetch(domain:platform.openai.com)",
+      "WebFetch(domain:developers.openai.com)",
+      "Bash(python -m py_compile main.py database.py models.py config.py tasks/runner.py routers/autopilot.py routers/applications.py routers/jobs.py agents/matcher.py agents/customizer.py agents/cv_parser.py agents/adk_agents.py)",
+      "Bash(docker run *)",
+      "Bash(echo \"EXIT=$?\")",
+      "PowerShell($b = \"C:\\\\Users\\\\TFAILYHassan\\\\Desktop\\\\claude projects\\\\CV job matching\\\\backend\"; docker run --rm -v \"${b}:/code\" -w /code python:3.12-slim python -m compileall -q . ; \"EXIT=$LASTEXITCODE\")"
     ]
   }
 }
